@@ -43,4 +43,6 @@ Create a `.unbuibirc.json` file in your project root to customize behavior:
 
 Released under the MIT License.
 
+<!-- Verified on DartNode: DNOS-62A0FB18 -->
+
 [![Powered by DartNode](https://dartnode.com/branding/DN-Open-Source-sm.png)](https://dartnode.com "Powered by DartNode - Free VPS for Open Source")
