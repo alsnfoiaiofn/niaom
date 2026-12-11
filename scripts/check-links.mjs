@@ -1,6 +1,8 @@
 import fs from "node:fs/promises";
+import { lookup as dnsLookup } from "node:dns/promises";
 import path from "node:path";
 import process from "node:process";
+import { isIP } from "node:net";
 import { pathToFileURL } from "node:url";
 
 const DEFAULT_FILES = [
@@ -44,7 +46,51 @@ export async function checkRelativeLink({ filePath, target, workspace }) {
   }
 }
 
+function isPrivateAddress(address) {
+  if (isIP(address) === 4) {
+    const [a, b] = address.split(".").map(Number);
+    return (
+      a === 127 ||
+      a === 10 ||
+      a === 0 ||
+      (a === 169 && b === 254) ||
+      (a === 172 && b >= 16 && b <= 31) ||
+      (a === 192 && b === 168)
+    );
+  }
+  if (isIP(address) === 6) {
+    const normalized = address.toLowerCase();
+    return (
+      normalized === "::1" ||
+      normalized.startsWith("fe80:") ||
+      normalized.startsWith("fc") ||
+      normalized.startsWith("fd") ||
+      normalized.startsWith("::ffff:127.") ||
+      normalized.startsWith("::ffff:169.254.")
+    );
+  }
+  return false;
+}
+
+async function assertSafeRemoteTarget(target) {
+  const { hostname } = new URL(target);
+  if (hostname.toLowerCase() === "localhost") {
+    throw new Error(`Refusing to fetch unsafe target: ${target}`);
+  }
+
+  const resolutions =
+    isIP(hostname) !== 0
+      ? [{ address: hostname }]
+      : await dnsLookup(hostname, { all: true, verbatim: true });
+
+  if (resolutions.some((resolution) => isPrivateAddress(resolution.address))) {
+    throw new Error(`Refusing to fetch unsafe target: ${target}`);
+  }
+}
+
 export async function checkRemoteLink({ target, fetchImpl = fetch }) {
+  await assertSafeRemoteTarget(target);
+
   const headers = {
     "user-agent": "awesome-persona-distill-skills-link-checker",
   };
